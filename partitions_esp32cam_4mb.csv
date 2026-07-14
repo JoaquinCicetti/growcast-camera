@@ -1,0 +1,11 @@
+# Name,   Type, SubType, Offset,   Size
+# 4MB flash, dual-OTA layout. NVS holds config + certs (~6KB) with headroom.
+# "storage" (spiffs subtype) is mounted as LittleFS: portal page + scratch.
+# otadata MUST stay at 0xe000 and app0 at 0x10000: PlatformIO/Arduino flash
+# boot_app0.bin at 0xe000 and the app at 0x10000 unconditionally (hardcoded
+# in the espressif32 platform), regardless of this table.
+nvs,      data, nvs,     0x9000,   0x5000
+otadata,  data, ota,     0xe000,   0x2000
+app0,     app,  ota_0,   0x10000,  0x1C0000
+app1,     app,  ota_1,   0x1D0000, 0x1C0000
+storage,  data, spiffs,  0x390000, 0x70000

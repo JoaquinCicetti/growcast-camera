@@ -1,0 +1,6 @@
+.pio/
+.vscode/
+include/secrets.h
+mock-server/node_modules/
+mock-server/uploads/
+*.pem.key

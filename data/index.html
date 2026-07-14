@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Growcast Cámara — Configuración</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; background: #f4f7f4; color: #1c2b21; padding: 16px; }
+  .card { max-width: 420px; margin: 24px auto; background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+  h1 { font-size: 1.3rem; color: #256d3d; margin-bottom: 4px; }
+  p.sub { font-size: .85rem; color: #5c6b61; margin-bottom: 20px; }
+  label { display: block; font-size: .8rem; font-weight: 600; margin: 14px 0 4px; }
+  select, input { width: 100%; padding: 10px; border: 1px solid #c8d4cc; border-radius: 8px; font-size: 1rem; background: #fff; }
+  button { width: 100%; margin-top: 22px; padding: 12px; background: #256d3d; border: 0; border-radius: 8px; color: #fff; font-size: 1rem; font-weight: 600; cursor: pointer; }
+  button:disabled { background: #9fb8a8; }
+  .hint { font-size: .75rem; color: #5c6b61; margin-top: 4px; }
+  .msg { margin-top: 16px; padding: 10px; border-radius: 8px; font-size: .85rem; display: none; }
+  .msg.ok { background: #e2f3e8; color: #1d5c33; display: block; }
+  .msg.err { background: #fde8e8; color: #8a2323; display: block; }
+  .mac { font-size: .7rem; color: #8a978e; text-align: center; margin-top: 18px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Growcast Cámara</h1>
+  <p class="sub">Configurá la red WiFi de tu cámara. Al guardar, la cámara se reinicia y se conecta.</p>
+
+  <label for="networks">Redes disponibles</label>
+  <select id="networks"><option value="">Buscando redes…</option></select>
+
+  <label for="ssid">Red WiFi (SSID)</label>
+  <input id="ssid" maxlength="32" placeholder="Nombre de la red" autocomplete="off">
+
+  <label for="password">Contraseña</label>
+  <input id="password" type="password" maxlength="63" placeholder="Contraseña de la red">
+
+  <label for="claim">Código de vinculación (opcional)</label>
+  <input id="claim" maxlength="64" placeholder="GC-XXXX-XXXX-XXXX-XXXX" autocomplete="off">
+  <div class="hint">Lo genera la app de Growcast al agregar una cámara. Si la cámara ya estaba vinculada, dejalo vacío.</div>
+
+  <button id="save">Guardar y reiniciar</button>
+  <div id="msg" class="msg"></div>
+  <div id="mac" class="mac"></div>
+</div>
+
+<script>
+(function () {
+  var sel = document.getElementById('networks');
+  var ssid = document.getElementById('ssid');
+  var pass = document.getElementById('password');
+  var claim = document.getElementById('claim');
+  var btn = document.getElementById('save');
+  var msg = document.getElementById('msg');
+
+  fetch('/networks?startPointer=0').then(function (r) { return r.json(); }).then(function (nets) {
+    sel.innerHTML = '<option value="">Elegí una red…</option>';
+    nets.sort(function (a, b) { return b.rssi - a.rssi; }).forEach(function (n) {
+      var o = document.createElement('option');
+      o.value = n.ssid;
+      o.textContent = n.ssid + ' (' + n.rssi + ' dBm)';
+      sel.appendChild(o);
+    });
+  }).catch(function () { sel.innerHTML = '<option value="">No se pudieron listar redes</option>'; });
+
+  fetch('/mac').then(function (r) { return r.json(); }).then(function (d) {
+    document.getElementById('mac').textContent = 'MAC: ' + d.mac;
+  }).catch(function () {});
+
+  sel.addEventListener('change', function () { if (sel.value) ssid.value = sel.value; });
+
+  btn.addEventListener('click', function () {
+    if (!ssid.value) { show('Ingresá el nombre de la red.', false); return; }
+    btn.disabled = true;
+    var body = { ssid: ssid.value, password: pass.value };
+    if (claim.value.trim()) body.claim = claim.value.trim();
+    fetch('/credentials', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      if (r.ok) {
+        show('Guardado. La cámara se está reiniciando y va a conectarse a "' + ssid.value + '".', true);
+      } else {
+        return r.text().then(function (t) { throw new Error(t); });
+      }
+    }).catch(function (e) {
+      show('Error: ' + e.message, false);
+      btn.disabled = false;
+    });
+  });
+
+  function show(text, ok) {
+    msg.textContent = text;
+    msg.className = 'msg ' + (ok ? 'ok' : 'err');
+  }
+})();
+</script>
+</body>
+</html>

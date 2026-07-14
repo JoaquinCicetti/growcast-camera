@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Growcast — Provisionar cámara (mock)</title>
+<script src="/qrcode.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; background: #f4f7f4; color: #1c2b21; padding: 16px; }
+  .card { max-width: 460px; margin: 24px auto; background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+  h1 { font-size: 1.25rem; color: #256d3d; margin-bottom: 4px; }
+  p.sub { font-size: .85rem; color: #5c6b61; margin-bottom: 18px; }
+  label { display: block; font-size: .8rem; font-weight: 600; margin: 12px 0 4px; }
+  input { width: 100%; padding: 10px; border: 1px solid #c8d4cc; border-radius: 8px; font-size: 1rem; }
+  button { width: 100%; margin-top: 20px; padding: 12px; background: #256d3d; border: 0; border-radius: 8px; color: #fff; font-size: 1rem; font-weight: 600; cursor: pointer; }
+  #qrwrap { display: none; text-align: center; margin-top: 22px; }
+  #qr { display: inline-block; padding: 16px; background: #fff; }
+  #qr img { width: min(70vw, 380px); height: auto; image-rendering: pixelated; }
+  .hint { font-size: .85rem; color: #5c6b61; margin-top: 10px; }
+  .payload { font-size: .7rem; color: #8a978e; word-break: break-all; margin-top: 10px; text-align: left; background: #f4f7f4; padding: 8px; border-radius: 6px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Provisionar cámara</h1>
+  <p class="sub">Simula la pantalla "Agregar cámara" de la app de Growcast. Todo queda en tu red — el QR se genera acá, en el navegador.</p>
+
+  <label for="ssid">Red WiFi (la que va a usar la cámara)</label>
+  <input id="ssid" maxlength="32" autocomplete="off">
+
+  <label for="pass">Contraseña</label>
+  <input id="pass" type="password" maxlength="63">
+
+  <label for="token">Código de vinculación</label>
+  <input id="token" maxlength="64" value="GC-TEST-1234-ABCD-EFGH">
+
+  <label for="server">Servidor</label>
+  <input id="server" maxlength="64">
+
+  <label for="interval">Intervalo de captura T (segundos)</label>
+  <!-- Goes into the QR as "i": the camera uploads a photo every T seconds
+       after claiming. Adds ~8 chars to the QR; clear it if decode struggles. -->
+  <input id="interval" type="number" min="30" max="86400" value="60">
+
+  <button id="gen">Generar QR</button>
+
+  <div id="qrwrap">
+    <div id="qr"></div>
+    <div class="hint">Mostrale el QR a la cámara a <b>15–25 cm</b> del lente.<br>
+    2 destellos del flash = QR leído · 3 destellos = vinculada<br>
+    1 destello <b>largo</b> = QR inválido (no es un QR de provisión)</div>
+    <div class="payload" id="payload"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  document.getElementById('server').value = location.host;
+
+  document.getElementById('gen').addEventListener('click', function () {
+    var ssid = document.getElementById('ssid').value;
+    var pass = document.getElementById('pass').value;
+    var token = document.getElementById('token').value.trim();
+    var server = document.getElementById('server').value.trim();
+    if (!ssid || !token || !server) { alert('Completá red, código y servidor.'); return; }
+
+    var obj = { v: 1, s: ssid, p: pass, t: token, u: server };
+    var interval = parseInt(document.getElementById('interval').value, 10);
+    if (!isNaN(interval) && interval >= 30 && interval <= 86400) obj.i = interval;
+    var payload = JSON.stringify(obj);
+
+    // type 0 = auto-size, error correction M (matches what the firmware decodes)
+    // ECC 'L': lowest error-correction level -> fewest modules -> largest
+    // module size, which is what the fixed-focus OV2640 needs most.
+    var qr = qrcode(0, 'L');
+    qr.addData(payload);
+    qr.make();
+    // Large cells: the OV2640 is fixed-focus (~50cm+), so the QR must be
+    // readable from 30-50cm — bigger modules survive the distance and blur.
+    document.getElementById('qr').innerHTML = qr.createImgTag(16, 8);
+    document.getElementById('payload').textContent = payload;
+    document.getElementById('qrwrap').style.display = 'block';
+  });
+})();
+</script>
+</body>
+</html>
